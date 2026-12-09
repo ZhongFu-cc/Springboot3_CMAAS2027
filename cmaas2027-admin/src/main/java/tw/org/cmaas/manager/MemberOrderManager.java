@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.apache.poi.ss.usermodel.IndexedColors;
 import org.springframework.stereotype.Component;
 
 import com.alibaba.excel.EasyExcel;
@@ -13,9 +15,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import tw.org.cmaas.constants.WorkshopConstants;
 import tw.org.cmaas.convert.MemberConvert;
 import tw.org.cmaas.enums.OrderStatusEnum;
 import tw.org.cmaas.enums.TagTypeEnum;
+import tw.org.cmaas.handler.HeadBackgroundColorHandler;
+import tw.org.cmaas.helper.RegistrationFeeCalculator;
 import tw.org.cmaas.helper.TagAssignmentHelper;
 import tw.org.cmaas.pojo.BO.MemberExcelRaw;
 import tw.org.cmaas.pojo.DTO.OfflineTransferDTO;
@@ -40,6 +45,16 @@ import tw.org.cmaas.service.TagService;
 @Component
 @RequiredArgsConstructor
 public class MemberOrderManager {
+
+	/** Excel 中場次欄位,有報名時填入的標記 */
+	private static final String WORKSHOP_MARK = "V";
+
+	/**
+	 * 要套用淺藍色表頭的欄位標題<br>
+	 * 必須與 MemberExcel 上對應的 @ExcelProperty 字串完全一致
+	 */
+	private static final Set<String> WORKSHOP_HEAD_NAMES = Set.of("1/24 主會議(MAIN)", "1/23 早上A場(WSA001)",
+			"1/23 下午A場(WSA002)", "1/23 早上B場(WSB001)", "1/23 下午B場(WSB002)");
 
 	private final TagAssignmentHelper tagAssignmentHelper;
 	private final MemberConvert memberConvert;
@@ -202,12 +217,45 @@ public class MemberOrderManager {
 			memberExcelRaw.setRegistrationFee(orders.getTotalAmount());
 			MemberExcel memberExcel = memberConvert.memberExcelRawToExcel(memberExcelRaw);
 
+			// 4-3 將逗號分隔的場次代號,拆成每個場次各一個欄位
+			fillWorkshopColumns(memberExcel, member.getWorkshopCodes());
+
 			return memberExcel;
 
 		}).toList();
 
-		// 5.輸出成Excel
-		EasyExcel.write(response.getOutputStream(), MemberExcel.class).sheet("會員列表").doWrite(excelData);
+		// 5.輸出成Excel,只有場次欄位的表頭套用淺藍色底
+		EasyExcel.write(response.getOutputStream(), MemberExcel.class)
+				.registerWriteHandler(new HeadBackgroundColorHandler(WORKSHOP_HEAD_NAMES,
+						IndexedColors.PALE_BLUE.getIndex()))
+				.sheet("會員列表")
+				.doWrite(excelData);
+
+	}
+
+	/**
+	 * 將資料庫中以逗號分隔的 workshopCodes, 拆成Excel 上每個場次各一欄,<br>
+	 * 有報名的欄位填入 "V", 沒報名的保持空白, 方便Excel 做篩選與統計
+	 *
+	 * @param memberExcel   要填值的Excel 對象
+	 * @param workshopCodes 例如 "WSA001,WSA002,MAIN"
+	 */
+	private void fillWorkshopColumns(MemberExcel memberExcel, String workshopCodes) {
+
+		List<String> codeList = RegistrationFeeCalculator.parseWorkshopCodes(workshopCodes);
+
+		for (String code : codeList) {
+			switch (code) {
+			case "WSA001" -> memberExcel.setWorkshopWSA001(WORKSHOP_MARK);
+			case "WSA002" -> memberExcel.setWorkshopWSA002(WORKSHOP_MARK);
+			case "WSB001" -> memberExcel.setWorkshopWSB001(WORKSHOP_MARK);
+			case "WSB002" -> memberExcel.setWorkshopWSB002(WORKSHOP_MARK);
+			case WorkshopConstants.MAIN_CONFERENCE_CODE -> memberExcel.setWorkshopMAIN(WORKSHOP_MARK);
+			default -> {
+				// 未知代號不處理,原始代號欄位仍保留完整字串
+			}
+			}
+		}
 
 	}
 

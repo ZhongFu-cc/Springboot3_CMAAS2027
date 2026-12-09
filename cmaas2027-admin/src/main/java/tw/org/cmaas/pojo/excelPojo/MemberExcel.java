@@ -11,9 +11,6 @@ import lombok.Data;
 @Data
 public class MemberExcel {
 
-	@ExcelProperty("頭銜")
-	private String title;
-
 	@ExcelProperty("名字")
 	private String firstName;
 
@@ -38,18 +35,12 @@ public class MemberExcel {
 	@ExcelProperty("國家")
 	private String country;
 
-	@ExcelProperty("匯款帳號-後五碼(台灣)")
-	private String remitAccountLast5;
-
 	@ExcelProperty("電話號碼")
 	private String phone;
 
 	// Entity中為Integer , Excel 為String 
 	@ExcelProperty("會員資格")
 	private String category;
-
-	@ExcelProperty("資格的補充")
-	private String categoryExtra;
 
 	@ExcelProperty("收據抬頭統編")
 	private String receipt;
@@ -66,21 +57,32 @@ public class MemberExcel {
 	@ExcelProperty("學會會員編號")
 	private String organizationNumber;
 	
-	@ExcelProperty("以逗號分格儲存,例如:WSA001,WSA002,WSB001,WSB002")
+	@ExcelProperty("報名場次代號(原始)")
 	private String workshopCodes;
-	
+
+	// 以下每個場次各佔一個欄位,有報名為"V",沒報名為空白,方便Excel 篩選與統計
+	// 主會議排在工作坊場次之前
+	@ExcelProperty("1/24 主會議(MAIN)")
+	private String workshopMAIN;
+
+	@ExcelProperty("1/23 早上A場(WSA001)")
+	private String workshopWSA001;
+
+	@ExcelProperty("1/23 下午A場(WSA002)")
+	private String workshopWSA002;
+
+	@ExcelProperty("1/23 早上B場(WSB001)")
+	private String workshopWSB001;
+
+	@ExcelProperty("1/23 下午B場(WSB002)")
+	private String workshopWSB002;
+
 	@ExcelProperty("是否繳交常年會費")
 	private String membershipDuesStatus;
 
 	// Entity中為Integer , Excel 為String
 	@ExcelProperty("是否申請中醫師教育學分")
 	private String applyForCME;
-
-	@ExcelProperty("群組代號")
-	private String groupCode;
-	
-	@ExcelProperty("主報名者(master),子報名者(slave)")
-	private String groupRole;
 
 	@ExcelProperty("註冊時間")
 	private LocalDateTime createDate;
